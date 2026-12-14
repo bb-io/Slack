@@ -91,6 +91,7 @@ The second way:
 - **On message** Triggers whenever a new message is posted. Requires scopes: channels:history, groups:history, files:read, reactions:read Advanced settings:
   - **Message reply handling**: Choose whether to trigger on non-replies, only replies, or both.
   - **Trigger only when message has files**: Select whether to trigger only when messages include file attachments.
+  - **Message text contains**: Trigger only when the message text contains this text (case-insensitive).
 - **On reaction added** Triggers when someone adds a reaction to a message. Requires scopes: reactions:read, channels:history, groups:history, files:read Advanced settings:
   - **Reactions**: Filter to specific reactions.
   - **Message timestamp**: Filter on a specific message.
