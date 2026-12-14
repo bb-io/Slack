@@ -29,6 +29,9 @@ public class WebhookList(InvocationContext invocationContext, IFileManagementCli
         "thread_broadcast",
     };
 
+    public static bool ContainsText(string? text, string value) =>
+        text?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
+
     public static bool IsThreadable(ChannelFileMessageEvent messageEvent)
     {
         // No subtype = a normal user/bot message, always threadable
@@ -112,8 +115,18 @@ public class WebhookList(InvocationContext invocationContext, IFileManagementCli
         if (!IsThreadable(payload.Event))
             return noFlightResponse;
 
+        var textFilter = input.MessageTextContains;
+        var hasTextFilter = !string.IsNullOrEmpty(textFilter);
+
+        var eventTextIsEmpty = string.IsNullOrEmpty(payload.Event.Text);
+        if (hasTextFilter && !eventTextIsEmpty && !ContainsText(payload.Event.Text, textFilter!))
+            return noFlightResponse;
+
         var message = await GetMessage(payload.Event.Channel, payload.Event.Ts);
         if (message == null)
+            return noFlightResponse;
+
+        if (hasTextFilter && eventTextIsEmpty && !ContainsText(message.MessageText, textFilter!))
             return noFlightResponse;
 
         var isReply = message.ThreadTimestamp != null;

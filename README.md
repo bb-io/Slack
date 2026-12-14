@@ -63,6 +63,10 @@ The second way:
 - **Send files** Send files to a channel or user. Requires scope: files:write Advanced settings:
   - **Message**: Message text to send with the files.
 - **Get message** Gets message metadata, text, reactions, and attachments. Requires scopes: channels:history, groups:history, files:read, reactions:read
+- **Search messages** Searches main messages of a channel (thread replies are not included) by text, from newest to oldest. Requires scopes: channels:history, groups:history Advanced settings:
+  - **Message text contains**: Return only messages containing this text (case-insensitive). If empty, all messages in the period are returned.
+  - **Days back**: How many days back to search. Defaults to 30.
+- **Find message** Finds the most recent message in a channel matching the same filters as Search messages. Returns nothing if no message matches. Unlike Search messages, the result includes the message permalink. Requires scopes: channels:history, groups:history
 - **Update message** Updates a specific message in a channel. Requires scope: chat:write Advanced settings:
   - **Message text**: New text for the message.
   - **Reply broadcast**: Select whether to broadcast the reply to the channel.
@@ -91,6 +95,7 @@ The second way:
 - **On message** Triggers whenever a new message is posted. Requires scopes: channels:history, groups:history, files:read, reactions:read Advanced settings:
   - **Message reply handling**: Choose whether to trigger on non-replies, only replies, or both.
   - **Trigger only when message has files**: Select whether to trigger only when messages include file attachments.
+  - **Message text contains**: Trigger only when the message text contains this text (case-insensitive).
 - **On reaction added** Triggers when someone adds a reaction to a message. Requires scopes: reactions:read, channels:history, groups:history, files:read Advanced settings:
   - **Reactions**: Filter to specific reactions.
   - **Message timestamp**: Filter on a specific message.
