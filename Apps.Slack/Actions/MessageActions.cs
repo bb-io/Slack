@@ -165,6 +165,90 @@ public class MessageActions(InvocationContext invocationContext, IFileManagement
         };
     }
 
+    [Action("Search messages", Description = "Search messages in a channel by text. Looks only at main channel messages (not thread replies) from the last N days (30 by default). Requires scopes: channels:history, groups:history")]
+    public async Task<SearchMessagesResponse> SearchMessages([ActionParameter] ChannelRequest channel,
+        [ActionParameter] SearchMessagesParameters input)
+    {
+        var messages = new List<FoundMessageEntity>();
+        await foreach (var match in EnumerateMatchingMessages(channel, input))
+            messages.Add(ToFoundMessage(channel.ChannelId, match));
+
+        return new() { Messages = messages, TotalCount = messages.Count };
+    }
+
+    [Action("Find message", Description = "Find the most recent message in a channel matching the same filters as Search messages. Returns nothing if no message matches. Requires scopes: channels:history, groups:history")]
+    public async Task<FoundMessageEntity?> FindMessage([ActionParameter] ChannelRequest channel,
+        [ActionParameter] SearchMessagesParameters input)
+    {
+        await foreach (var match in EnumerateMatchingMessages(channel, input))
+        {
+            var found = ToFoundMessage(channel.ChannelId, match);
+
+            // Permalink needs a separate request per message, so it is fetched only for the single found message
+            var permalinkRequest = new SlackRequest("/chat.getPermalink", Method.Get, Creds)
+                .AddQueryParameter("channel", channel.ChannelId)
+                .AddQueryParameter("message_ts", match.Ts);
+            var permalink = await Client.ExecuteWithErrorHandling<PermalinkResponse>(permalinkRequest);
+            found.Permalink = permalink.Permalink;
+
+            return found;
+        }
+
+        return null;
+    }
+
+    private const int DefaultSearchDaysBack = 30;
+
+    // Slack returns history from newest to oldest; pages are fetched lazily so callers can stop early.
+    private async IAsyncEnumerable<FileMessageDto> EnumerateMatchingMessages(ChannelRequest channel,
+        SearchMessagesParameters input)
+    {
+        if (string.IsNullOrWhiteSpace(channel.ChannelId))
+            throw new PluginMisconfigurationException("Channel ID must not be empty. Please check your input and try again");
+
+        var daysBack = input.DaysBack ?? DefaultSearchDaysBack;
+        if (daysBack <= 0)
+            throw new PluginMisconfigurationException("Days back must be greater than 0. Please check your input and try again");
+
+        var oldest = DateTimeOffset.UtcNow.AddDays(-daysBack).ToUnixTimeSeconds();
+        var textFilter = input.MessageTextContains;
+
+        string? cursor = null;
+        do
+        {
+            var request = new SlackRequest("/conversations.history", Method.Get, Creds)
+                .AddQueryParameter("channel", channel.ChannelId)
+                .AddQueryParameter("oldest", oldest.ToString())
+                .AddQueryParameter("limit", 999);
+
+            if (cursor is not null)
+                request.AddQueryParameter("cursor", cursor);
+
+            var response = await Client.ExecuteWithErrorHandling<ConversationHistoryDto>(request);
+
+            foreach (var message in response.Messages)
+            {
+                if (string.IsNullOrEmpty(textFilter) ||
+                    message.Text?.Contains(textFilter, StringComparison.OrdinalIgnoreCase) == true)
+                    yield return message;
+            }
+
+            cursor = response.ResponseMetadata?.NextCursor;
+        } while (!string.IsNullOrWhiteSpace(cursor));
+    }
+
+    private static FoundMessageEntity ToFoundMessage(string channelId, FileMessageDto message)
+    {
+        return new()
+        {
+            MessageText = message.Text,
+            User = message.User,
+            Timestamp = message.Ts,
+            ThreadTimestamp = message.Thread_ts,
+            ChannelId = channelId
+        };
+    }
+
     [Action("Update message", Description = "Update a specific message in a channel. Requires scope: chat:write")]
     public Task<MessageEntity> UpdateMessage([ActionParameter] ChannelRequest channel, [ActionParameter] UpdateMessageParameters input)
     {
